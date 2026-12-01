@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         runMenuBarSelfTestIfRequested()
         runFinishSelfTestIfRequested()
         runCursorSelfTestIfRequested()
+        runCursorProbeIfRequested()      // verifies SCK's showsCursor; needs screen recording permission
 #endif
     }
 
@@ -92,6 +93,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
 #if DEBUG
+    /// TEMP probe: warps the pointer to a known spot, captures the display twice (cursor on/off) and
+    /// reports whether the pixels around the pointer differ.
+    private func runCursorProbeIfRequested() {
+        guard ProcessInfo.processInfo.environment["CAPIT_CURSOR_PROBE"] == "1" else { return }
+        Task { @MainActor in
+            do {
+                let content = try await CaptureKit.shareableContent()
+                guard let screen = NSScreen.main, let display = content.displays.first(where: { $0.displayID == screen.displayID }) else {
+                    print("[probe] no display"); fflush(stdout); exit(1)
+                }
+                // Put the pointer somewhere unambiguous on this display.
+                let target = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
+                CGWarpMouseCursorPosition(CGPoint(x: target.x, y: CGDisplayBounds(CGMainDisplayID()).height - target.y))
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                let without = try await CaptureKit.capture(display: display, includeCursor: false)
+                let with = try await CaptureKit.capture(display: display, includeCursor: true)
+                let scale = CGFloat(with.width) / screen.frame.width
+                let px = Int((target.x - screen.frame.minX) * scale)
+                let py = Int((target.y - screen.frame.minY) * scale)
+                func pixels(_ img: CGImage) -> [UInt8] {
+                    var b = [UInt8](repeating: 0, count: img.width * img.height * 4)
+                    b.withUnsafeMutableBytes { raw in
+                        guard let c = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
+                                                bitsPerComponent: 8, bytesPerRow: img.width * 4,
+                                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+                        c.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+                    }
+                    return b
+                }
+                let a = pixels(without), b = pixels(with)
+                var diff = 0
+                for dy in -60...60 { for dx in -60...60 {
+                    let x = px + dx, y = py + dy
+                    guard x >= 0, x < with.width, y >= 0, y < with.height else { continue }
+                    let o = (y * with.width + x) * 4
+                    if a[o] != b[o] || a[o+1] != b[o+1] || a[o+2] != b[o+2] { diff += 1 }
+                } }
+                print("[probe] pointer px=\(px),\(py) scale=\(scale) differing=\(diff) "
+                      + (diff > 50 ? "showsCursor WORKS" : "showsCursor IGNORED"))
+                fflush(stdout)
+            } catch {
+                print("[probe] failed: \(error.localizedDescription)"); fflush(stdout)
+            }
+            exit(0)
+        }
+    }
+
+
     /// `CAPIT_FINISH_TEST=1`: checks that the decoration is corners *plus* a shadow.
     ///
     /// This exists because clipping and shadowing were once folded into one pass, and `clip()` clips
@@ -515,14 +565,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 keyEquivalent: "e")
         editor.keyEquivalentModifierMask = [.command]
         menu.addItem(editor)
-        // Sits with 「编辑器」 as asked. Applies to all three capture modes: the full-screen path sets
-        // `showsCursor` on the stream configuration, the interactive one passes `-C` to screencapture.
-        let cursor = NSMenuItem(title: "截图包含鼠标指针",
+        // Sits with 「编辑器」 as asked. Full-screen only for now: region/window captures go through
+        // `screencapture -i`, whose `-C` is accepted but ignored (measured) — carrying the pointer there
+        // needs our own selection overlay.
+        let cursor = NSMenuItem(title: "全屏截图包含鼠标指针",
                                 action: #selector(toggleIncludeCursor),
                                 keyEquivalent: "")
         cursor.target = self
         cursor.state = CaptureOptions.includeCursor ? .on : .off
-        cursor.toolTip = "全屏、区域/窗口截图都会带上鼠标指针（默认关闭）。"
+        cursor.toolTip = "全屏截图会带上鼠标指针（默认关闭）。区域/窗口截图暂不支持。"
         includeCursorItem = cursor
         menu.addItem(cursor)
         let copyToClipboard = NSMenuItem(title: "拷贝到剪切板",
