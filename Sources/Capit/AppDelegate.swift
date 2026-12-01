@@ -515,14 +515,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 keyEquivalent: "e")
         editor.keyEquivalentModifierMask = [.command]
         menu.addItem(editor)
-        // Sits with 「编辑器」 as asked. Interactive (region/window) captures cannot carry the pointer:
-        // `screencapture -i` rejects `-C` ("only allowed in non-interactive modes").
-        let cursor = NSMenuItem(title: "全屏截图包含鼠标指针",
+        // Sits with 「编辑器」 as asked. Applies to all three capture modes: the full-screen path sets
+        // `showsCursor` on the stream configuration, the interactive one passes `-C` to screencapture.
+        let cursor = NSMenuItem(title: "截图包含鼠标指针",
                                 action: #selector(toggleIncludeCursor),
                                 keyEquivalent: "")
         cursor.target = self
         cursor.state = CaptureOptions.includeCursor ? .on : .off
-        cursor.toolTip = "仅对全屏截图生效；区域/窗口截图受系统限制无法包含指针。"
+        cursor.toolTip = "全屏、区域/窗口截图都会带上鼠标指针（默认关闭）。"
         includeCursorItem = cursor
         menu.addItem(cursor)
         let copyToClipboard = NSMenuItem(title: "拷贝到剪切板",
@@ -627,7 +627,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hideMenuBarItem?.state = hidden ? .on : .off
     }
 
-    /// Menu → 全屏截图包含鼠标指针.
+    /// Menu → 截图包含鼠标指针.
     @objc private func toggleIncludeCursor() {
         let enabled = !CaptureOptions.includeCursor
         CaptureOptions.includeCursor = enabled

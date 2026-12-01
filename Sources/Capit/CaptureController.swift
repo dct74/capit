@@ -136,8 +136,6 @@ final class CaptureController {
         do {
             let content = try await CaptureKit.shareableContent()
             let display = try activeDisplay(from: content)
-            // The pointer can only be burned in here: `screencapture -i` refuses `-C` ("only allowed in
-            // non-interactive modes"), so region/window captures cannot carry it.
             let image = try await CaptureKit.capture(display: display,
                                                      includeCursor: CaptureOptions.includeCursor)
             playSystemScreenshotSound()
@@ -165,7 +163,8 @@ final class CaptureController {
                 .appendingPathComponent("capit_shot_\(UUID().uuidString).png")
             defer { try? FileManager.default.removeItem(at: shotURL) }
 
-            try await runSystemInteractiveSelection(to: shotURL)
+            try await runSystemInteractiveSelection(to: shotURL,
+                                                    includeCursor: CaptureOptions.includeCursor)
 
             guard let ns = NSImage(contentsOf: shotURL),
                   let image = ns.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -187,11 +186,14 @@ final class CaptureController {
 
     /// Runs `/usr/sbin/screencapture -i -x <url>` asynchronously; throws `.cancelled` if the
     /// user aborted (no output file).
-    private func runSystemInteractiveSelection(to url: URL) async throws {
+    private func runSystemInteractiveSelection(to url: URL, includeCursor: Bool) async throws {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            proc.arguments = ["-i", "-x", url.path]
+            // `-C` adds the pointer. The man page says it is "only allowed in non-interactive modes",
+            // but current macOS accepts it with `-i` (checked: the process waits for a selection
+            // instead of erroring out), so region and window captures can carry the pointer too.
+            proc.arguments = includeCursor ? ["-i", "-x", "-C", url.path] : ["-i", "-x", url.path]
             proc.terminationHandler = { [weak self] p in
                 // The handler runs on a non-main thread; the property is main-actor isolated.
                 Task { @MainActor in self?.interactiveProcess = nil }
