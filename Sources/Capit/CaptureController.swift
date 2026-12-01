@@ -190,11 +190,11 @@ final class CaptureController {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            // `-C` is accepted together with `-i` but has no effect (measured: the saved image has no
-            // pointer), so the interactive path cannot carry the cursor through screencapture. Doing it
-            // for region/window captures needs our own selection overlay — see `includeCursor` notes.
-            _ = includeCursor
-            proc.arguments = ["-i", "-x", url.path]
+            // `-C` asks for the pointer. The man page says it is "only allowed in non-interactive modes",
+            // but current macOS accepts it with `-i` and window captures do come back with the pointer.
+            // For region captures the pointer sits where the mouse was released — on the region's edge —
+            // so it can look missing even when it was asked for.
+            proc.arguments = includeCursor ? ["-i", "-x", "-C", url.path] : ["-i", "-x", url.path]
             proc.terminationHandler = { [weak self] p in
                 // The handler runs on a non-main thread; the property is main-actor isolated.
                 Task { @MainActor in self?.interactiveProcess = nil }
