@@ -218,6 +218,18 @@ enum CaptureClipboard {
     }
 }
 
+/// Capture options that aren't tied to a single call: whether the pointer is part of the picture.
+enum CaptureOptions {
+    private static let defaultsKey = "CapitIncludeCursor"
+
+    /// Off by default — the pointer is transient, and most screenshots are meant to show the window,
+    /// not where the mouse happened to be.
+    static var includeCursor: Bool {
+        get { UserDefaults.standard.bool(forKey: defaultsKey) }
+        set { UserDefaults.standard.set(newValue, forKey: defaultsKey) }
+    }
+}
+
 /// Tracks the app's off-main PNG writes so the app can wait for the last in-flight write
 /// to finish before it terminates — so a capture that is just landing isn't dropped on quit.
 enum CaptureWriter {

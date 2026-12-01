@@ -49,14 +49,14 @@ enum CaptureKit {
         }
     }
 
-    static func capture(display: SCDisplay) async throws -> CGImage {
+    static func capture(display: SCDisplay, includeCursor: Bool = false) async throws -> CGImage {
         if #available(macOS 14.0, *) {
             let scale = backingScale(for: display.displayID)
             let filter = SCContentFilter(display: display, excludingWindows: [])
             let config = SCStreamConfiguration()
             config.width = Int(CGFloat(display.width) * scale)
             config.height = Int(CGFloat(display.height) * scale)
-            config.showsCursor = false
+            config.showsCursor = includeCursor
             if let img = try? await captureStill(filter: filter, config: config) {
                 return img
             }

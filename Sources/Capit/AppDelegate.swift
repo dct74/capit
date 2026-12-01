@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var autoQuitItem: NSMenuItem?
     private var copyToClipboardItem: NSMenuItem?
     private var hideMenuBarItem: NSMenuItem?
+    private var includeCursorItem: NSMenuItem?
     /// The two capture items, kept so a hot key the system already owns can be dropped from the menu
     /// instead of being advertised as working.
     private var fullScreenItem: NSMenuItem?
@@ -34,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         runSampleRenderIfRequested()
         runMenuBarSelfTestIfRequested()
         runFinishSelfTestIfRequested()
+        runCursorSelfTestIfRequested()
 #endif
     }
 
@@ -96,6 +98,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the shadow too — the shipped result was a rounded picture with no shadow. The check pins the
     /// output to the two-step composition (`windowWithShadow` then `applyingRoundedCorners`), which is
     /// the look that was signed off, and reports the shadow's presence as a number.
+    /// `CAPIT_CURSOR_TEST=1`: captures the display twice, with and without the pointer, and reports
+    /// whether the pixels around the cursor differ. Runs inside the app so it uses its own screen
+    /// recording permission.
+    private func runCursorSelfTestIfRequested() {
+        guard ProcessInfo.processInfo.environment["CAPIT_CURSOR_TEST"] == "1" else { return }
+        Task { @MainActor in
+            do {
+                let content = try await CaptureKit.shareableContent()
+                guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }),
+                      let display = content.displays.first(where: { $0.displayID == screen.displayID }) else {
+                    print("[cursor] no display under the mouse — WRONG"); fflush(stdout); return
+                }
+                let without = try await CaptureKit.capture(display: display, includeCursor: false)
+                let with = try await CaptureKit.capture(display: display, includeCursor: true)
+                // Where the pointer is, in the capture's pixels.
+                let scale = CGFloat(with.width) / screen.frame.width
+                let local = CGPoint(x: NSEvent.mouseLocation.x - screen.frame.minX,
+                                    y: NSEvent.mouseLocation.y - screen.frame.minY)
+                let px = Int(local.x * scale)
+                let py = Int((screen.frame.height - local.y) * scale)   // capture rows are top-down
+                func pixels(_ img: CGImage) -> [UInt8] {
+                    var b = [UInt8](repeating: 0, count: img.width * img.height * 4)
+                    b.withUnsafeMutableBytes { raw in
+                        guard let c = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
+                                                bitsPerComponent: 8, bytesPerRow: img.width * 4,
+                                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+                        c.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+                    }
+                    return b
+                }
+                let a = pixels(without), b = pixels(with)
+                var differing = 0
+                let box = 48
+                for dy in -box...box {
+                    for dx in -box...box {
+                        let x = px + dx, y = py + dy
+                        guard x >= 0, x < with.width, y >= 0, y < with.height else { continue }
+                        let o = (y * with.width + x) * 4
+                        if a[o] != b[o] || a[o+1] != b[o+1] || a[o+2] != b[o+2] { differing += 1 }
+                    }
+                }
+                print("[cursor] pointer at \(px),\(py) scale=\(scale) differing-pixels=\(differing) "
+                      + (differing > 50 ? "ok (cursor is in the capture)" : "WRONG (nothing changed)"))
+                fflush(stdout)
+            } catch {
+                print("[cursor] failed: \(error.localizedDescription)"); fflush(stdout)
+            }
+            exit(0)
+        }
+    }
+
     private func runFinishSelfTestIfRequested() {
         guard ProcessInfo.processInfo.environment["CAPIT_FINISH_TEST"] == "1" else { return }
         let w = 640, h = 400
@@ -186,6 +240,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let keyOK = hotKeys.register(id: menuBarID, keyCode: 46,
                                      modifiers: UInt32(cmdKey) | UInt32(shiftKey))
         print("[menubar] ⇧⌘M register: \(keyOK)"); fflush(stdout)
+        print("[menubar] cursor item: \(includeCursorItem?.title ?? "?") "
+              + "state=\(includeCursorItem?.state == .on ? "on" : "off") pref=\(CaptureOptions.includeCursor)")
+        toggleIncludeCursor()
+        print("[menubar] after toggle: state=\(includeCursorItem?.state == .on ? "on" : "off") "
+              + "pref=\(CaptureOptions.includeCursor)")
+        toggleIncludeCursor()
         report("launch")
         toggleMenuBarIcon(); report("after 1st toggle")
         toggleMenuBarIcon(); report("after 2nd toggle")
@@ -455,6 +515,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 keyEquivalent: "e")
         editor.keyEquivalentModifierMask = [.command]
         menu.addItem(editor)
+        // Sits with 「编辑器」 as asked. Interactive (region/window) captures cannot carry the pointer:
+        // `screencapture -i` rejects `-C` ("only allowed in non-interactive modes").
+        let cursor = NSMenuItem(title: "全屏截图包含鼠标指针",
+                                action: #selector(toggleIncludeCursor),
+                                keyEquivalent: "")
+        cursor.target = self
+        cursor.state = CaptureOptions.includeCursor ? .on : .off
+        cursor.toolTip = "仅对全屏截图生效；区域/窗口截图受系统限制无法包含指针。"
+        includeCursorItem = cursor
+        menu.addItem(cursor)
         let copyToClipboard = NSMenuItem(title: "拷贝到剪切板",
                                          action: #selector(toggleCopyToClipboard), keyEquivalent: "")
         copyToClipboard.target = self
@@ -555,6 +625,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.menuBarIconHidden = hidden
         statusItem?.isVisible = !hidden
         hideMenuBarItem?.state = hidden ? .on : .off
+    }
+
+    /// Menu → 全屏截图包含鼠标指针.
+    @objc private func toggleIncludeCursor() {
+        let enabled = !CaptureOptions.includeCursor
+        CaptureOptions.includeCursor = enabled
+        includeCursorItem?.state = enabled ? .on : .off
     }
 
     /// Menu → 空闲自动退出: opt in/out of quitting after 10 minutes of inactivity.

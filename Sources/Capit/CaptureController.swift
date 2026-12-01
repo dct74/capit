@@ -136,7 +136,10 @@ final class CaptureController {
         do {
             let content = try await CaptureKit.shareableContent()
             let display = try activeDisplay(from: content)
-            let image = try await CaptureKit.capture(display: display)
+            // The pointer can only be burned in here: `screencapture -i` refuses `-C` ("only allowed in
+            // non-interactive modes"), so region/window captures cannot carry it.
+            let image = try await CaptureKit.capture(display: display,
+                                                     includeCursor: CaptureOptions.includeCursor)
             playSystemScreenshotSound()
             let target = activeScreen() ?? NSScreen.main
             guard let target else { return }
