@@ -157,14 +157,19 @@ enum ImageProcessor {
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         return ctx.makeImage()
     }
+    /// Opacity and padding are calibrated against a native macOS window screenshot (2618x1664, content
+    /// 2394x1440): 112 px of side padding, 76 above, 148 below, shadow peaking at alpha 49 at the sides
+    /// and 83 under the bottom edge. The 0.56 / 0.55 / 1.5 / 2.0 / 3.0 this replaced left 136/182/273 px
+    /// of padding and put 1.6x as much shadow on the page.
     static func windowWithShadow(content: CGImage) -> CGImage? {
         let cw = content.width, ch = content.height
         let W = CGFloat(cw)
         let blur = max(34.0, min(170.0, W * 0.038))
-        let opacity: CGFloat = 0.56
-        let sidePad = Int(blur * 1.5)
-        let topPad = Int(blur * 2.0)
-        let bottomPad = Int(blur * 3.0)
+        let opacity: CGFloat = 0.40
+        // Padding as a fraction of the blur radius, so the frame scales with the picture.
+        let sidePad = Int(blur * 1.24)
+        let topPad = Int(blur * 0.84)
+        let bottomPad = Int(blur * 1.63)
         let outW = cw + sidePad * 2
         let outH = ch + topPad + bottomPad
 
@@ -183,8 +188,8 @@ enum ImageProcessor {
         let contentRect = CGRect(x: CGFloat(sidePad), y: CGFloat(bottomPad),
                                  width: CGFloat(cw), height: CGFloat(ch))
         ctx.saveGState()
-        // Same numbers as the NSShadow it replaced: blurred shadow, offset down, 56% black.
-        ctx.setShadow(offset: CGSize(width: 0, height: -blur * 0.55), blur: blur,
+        // Blurred shadow, offset down, 40% black — see the measurements on the type above.
+        ctx.setShadow(offset: CGSize(width: 0, height: -blur * 0.43), blur: blur,
                       color: CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
                                      components: [0, 0, 0, opacity])!)
         ctx.draw(content, in: contentRect)
