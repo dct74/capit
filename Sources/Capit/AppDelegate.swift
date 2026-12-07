@@ -83,7 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = hotKeys.register(id: fullID9, keyCode: 25, modifiers: cmdShift)    // '9'
         _ = hotKeys.register(id: regionID0, keyCode: 29, modifiers: cmdShift)  // '0'
         _ = hotKeys.register(id: editorID, keyCode: 14, modifiers: UInt32(cmdKey))  // ⌘E
-        _ = hotKeys.register(id: menuBarID, keyCode: 46, modifiers: cmdShift)       // ⇧⌘M
+        _ = hotKeys.register(id: menuBarID, keyCode: 8,                            // ⌃⌥⌘C
+                             modifiers: UInt32(cmdKey) | UInt32(optionKey) | UInt32(controlKey))
         // ⇧⌘3 / ⇧⌘4 are macOS's own screenshot shortcuts, so these registrations often fail. The menu
         // must then stop showing them as if they worked; the ⇧⌘9 / ⇧⌘0 pair above does.
         let full3 = hotKeys.register(id: fullID3, keyCode: 20, modifiers: cmdShift)     // '3'
@@ -287,9 +288,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Report the hot key's own registration result: a taken key would silently leave the user
         // with no way to bring the icon back.
         hotKeys.unregister(id: menuBarID)
-        let keyOK = hotKeys.register(id: menuBarID, keyCode: 46,
-                                     modifiers: UInt32(cmdKey) | UInt32(shiftKey))
-        print("[menubar] ⇧⌘M register: \(keyOK)"); fflush(stdout)
+        let keyOK = hotKeys.register(id: menuBarID, keyCode: 8,
+                                     modifiers: UInt32(cmdKey) | UInt32(optionKey) | UInt32(controlKey))
+        print("[menubar] ⌃⌥⌘C register: \(keyOK)"); fflush(stdout)
         print("[menubar] cursor item: \(includeCursorItem?.title ?? "?") "
               + "state=\(includeCursorItem?.state == .on ? "on" : "off") pref=\(CaptureOptions.includeCursor)")
         toggleIncludeCursor()
@@ -589,7 +590,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(autoQuit)
         // The title says how to get the icon back: once hidden, this menu is unreachable, so the
         // key equivalent is the only way in (plus the documented `defaults` fallback).
-        let hideMenuBar = NSMenuItem(title: "隐藏菜单栏图标（⇧⌘M 恢复）",
+        let hideMenuBar = NSMenuItem(title: "隐藏菜单栏图标（⌃⌥⌘C 恢复）",
                                      action: #selector(toggleMenuBarIcon), keyEquivalent: "")
         hideMenuBar.target = self
         hideMenuBar.state = Self.menuBarIconHidden ? .on : .off
@@ -661,14 +662,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         copyToClipboardItem?.state = enabled ? .on : .off
     }
 
-    /// Whether the menu bar icon is hidden. Persisted, so the choice survives a relaunch; ⇧⌘M (and
+    /// Whether the menu bar icon is hidden. Persisted, so the choice survives a relaunch; ⌃⌥⌘C (and
     /// `defaults write com.capit.Capit hideMenuBarIcon -bool false` for a lost hot key) restores it.
     private static var menuBarIconHidden: Bool {
         get { UserDefaults.standard.bool(forKey: "hideMenuBarIcon") }
         set { UserDefaults.standard.set(newValue, forKey: "hideMenuBarIcon") }
     }
 
-    /// Menu → 隐藏菜单栏图标 / ⇧⌘M: toggle the status item. Capturing keeps working while it is
+    /// Menu → 隐藏菜单栏图标 / ⌃⌥⌘C: toggle the status item. Capturing keeps working while it is
     /// hidden — the global hot keys and the idle timer do not depend on the icon.
     @objc private func toggleMenuBarIcon() {
         let hidden = !Self.menuBarIconHidden
