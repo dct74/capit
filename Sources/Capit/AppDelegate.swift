@@ -291,6 +291,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let keyOK = hotKeys.register(id: menuBarID, keyCode: 8,
                                      modifiers: UInt32(cmdKey) | UInt32(optionKey) | UInt32(controlKey))
         print("[menubar] ⌃⌥⌘C register: \(keyOK)"); fflush(stdout)
+        if let item = hideMenuBarItem {
+            let mask = item.keyEquivalentModifierMask
+            var mods = ""
+            if mask.contains(.control) { mods += "⌃" }
+            if mask.contains(.option) { mods += "⌥" }
+            if mask.contains(.shift) { mods += "⇧" }
+            if mask.contains(.command) { mods += "⌘" }
+            print("[menubar] item: \(item.title) key=\(mods)\(item.keyEquivalent) state=\(item.state == .on ? "on" : "off")")
+            fflush(stdout)
+        }
         print("[menubar] cursor item: \(includeCursorItem?.title ?? "?") "
               + "state=\(includeCursorItem?.state == .on ? "on" : "off") pref=\(CaptureOptions.includeCursor)")
         toggleIncludeCursor()
@@ -590,8 +600,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(autoQuit)
         // The title says how to get the icon back: once hidden, this menu is unreachable, so the
         // key equivalent is the only way in (plus the documented `defaults` fallback).
-        let hideMenuBar = NSMenuItem(title: "隐藏菜单栏图标（⌃⌥⌘C 恢复）",
-                                     action: #selector(toggleMenuBarIcon), keyEquivalent: "")
+        // The shortcut sits on the right where AppKit draws key equivalents, instead of being spelled
+        // out in the title. It is the only way back once the icon is hidden, so it has to be visible.
+        let hideMenuBar = NSMenuItem(title: "显示/隐藏图标",
+                                     action: #selector(toggleMenuBarIcon), keyEquivalent: "c")
+        hideMenuBar.keyEquivalentModifierMask = [.command, .option, .control]
         hideMenuBar.target = self
         hideMenuBar.state = Self.menuBarIconHidden ? .on : .off
         hideMenuBarItem = hideMenuBar
