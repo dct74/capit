@@ -2369,14 +2369,21 @@ final class ToolbarView: NSView {
         NSLayoutConstraint.activate([divider.heightAnchor.constraint(equalToConstant: 20)])
         stack.addArrangedSubview(divider)
 
-        let items: [(AnnotationShape.Kind, String)] = [
-            (.rect, "rectangle"), (.ellipse, "circle"),
-            (.spotlight, ""),                  // drawn below: hatching has no SF Symbol
-            (.arrow, "arrow.right"),
-            (.line, "line.diagonal"), (.highlighter, "highlighter"),
-            (.text, "textformat"), (.number, "number"), (.mosaic, "square.grid.3x3")
+        // Every control carries a tooltip: the buttons are icon-only, and a palette where one button
+        // explains itself and the rest do not reads as an oversight. The strings stay short — a tooltip
+        // that wraps is worse than a one-word label.
+        let items: [(AnnotationShape.Kind, String, String)] = [
+            (.rect, "rectangle", L10n.s("矩形", "Rectangle")),
+            (.ellipse, "circle", L10n.s("椭圆", "Ellipse")),
+            (.spotlight, "", L10n.s("高亮选区", "Highlight")),   // drawn below: hatching has no SF Symbol
+            (.arrow, "arrow.right", L10n.s("箭头", "Arrow")),
+            (.line, "line.diagonal", L10n.s("直线", "Line")),
+            (.highlighter, "highlighter", L10n.s("荧光笔", "Highlighter")),
+            (.text, "textformat", L10n.s("文字", "Text")),
+            (.number, "number", L10n.s("序号", "Number")),
+            (.mosaic, "square.grid.3x3", L10n.s("马赛克", "Mosaic"))
         ]
-        for (kind, sym) in items {
+        for (kind, sym, tip) in items {
             let b = NSButton(title: "", target: nil, action: nil)
             b.bezelStyle = .texturedRounded
             b.isBordered = false
@@ -2387,6 +2394,7 @@ final class ToolbarView: NSView {
             b.focusRingType = .none
             b.target = self
             b.action = #selector(toolClicked(_:))
+            b.toolTip = tip
             objc_setAssociatedObject(b, &toolKindKey, kind, .OBJC_ASSOCIATION_RETAIN)
             NSLayoutConstraint.activate([
                 b.widthAnchor.constraint(equalToConstant: 32),
@@ -2401,6 +2409,7 @@ final class ToolbarView: NSView {
         colorBtn.isBordered = false
         colorBtn.focusRingType = .none
         colorBtn.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil)
+        colorBtn.toolTip = L10n.s("颜色", "Color")
         colorBtn.contentTintColor = .labelColor
         NSLayoutConstraint.activate([
             colorBtn.widthAnchor.constraint(equalToConstant: 32),
@@ -2410,6 +2419,7 @@ final class ToolbarView: NSView {
         colorButton = colorBtn
 
         let widthPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+        widthPopup.toolTip = L10n.s("线宽", "Stroke width")
         widthPopup.addItems(withTitles: ["1", "2", "3", "5", "8", "12", "16", "18", "24", "36", "48", "72"])
         widthPopup.selectItem(withTitle: "2")
         widthPopup.target = self
@@ -2419,6 +2429,7 @@ final class ToolbarView: NSView {
         self.widthPop = widthPopup
 
         let lpop = NSPopUpButton(frame: .zero, pullsDown: false)
+        lpop.toolTip = L10n.s("线型", "Line style")
         lpop.addItems(withTitles: [L10n.s("实线", "Solid"), L10n.s("虚线", "Dashed")])
         lpop.selectItem(at: 0)
         lpop.target = self
@@ -2442,6 +2453,7 @@ final class ToolbarView: NSView {
         slider.isHidden = true
         slider.widthAnchor.constraint(equalToConstant: 90).isActive = true
         stack.addArrangedSubview(slider)
+        slider.toolTip = L10n.s("选区外的压暗强度", "How much to dim outside the selection")
         self.opacitySlider = slider
 
         let sizeLabel = NSTextField(labelWithString: L10n.s("字号", "Size"))
@@ -2451,6 +2463,7 @@ final class ToolbarView: NSView {
         self.fontLabel = sizeLabel
 
         let fpop = NSPopUpButton(frame: .zero, pullsDown: false)
+        fpop.toolTip = L10n.s("字号", "Font size")
         fpop.addItems(withTitles: ["12", "16", "20", "24", "32", "40", "48", "60"])
         fpop.selectItem(withTitle: "20")
         fpop.target = self
@@ -2461,6 +2474,7 @@ final class ToolbarView: NSView {
         self.fontPop = fpop
 
         let save = NSButton(title: L10n.s("保存", "Save"), target: self, action: #selector(saveClicked))
+        save.toolTip = L10n.s("保存（⌘S）", "Save (⌘S)")
         save.bezelStyle = .rounded
         save.refusesFirstResponder = true
         save.translatesAutoresizingMaskIntoConstraints = false

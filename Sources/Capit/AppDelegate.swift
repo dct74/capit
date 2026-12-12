@@ -227,6 +227,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let widest = statusItem?.menu?.items.map { item -> CGFloat in
             (item.title as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)]).width
         }.max() ?? 0
+        func dumpTooltips(_ view: NSView) {
+            for sub in view.subviews {
+                if let control = sub as? NSControl, let tip = control.toolTip, !tip.isEmpty {
+                    print("[l10n] tooltip: " + tip)
+                }
+                dumpTooltips(sub)
+            }
+        }
+        dumpTooltips(toolbar)
         print(String(format: "[l10n] toolbar natural width = %.0f pt, editor min width = %.0f pt, "
                      + "widest menu title = %.0f pt, menu width = %.0f pt",
                      toolbar.fittingSize.width, minEditorWindowWidth, widest,
