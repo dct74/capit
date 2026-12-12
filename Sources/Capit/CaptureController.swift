@@ -401,12 +401,16 @@ final class CaptureController {
     }
 
     private func presentPermissionGuidance() {
-        let response = presentAlert("需要屏幕录制权限",
-                     "Capit 需要「屏幕录制」权限才能截图。\n\n"
-                     + "请前往：系统设置 → 隐私与安全性 → 屏幕录制，勾选 Capit。\n"
-                     + "如果列表中没有 Capit，点击右下角 + 手动添加。\n\n"
-                     + "开启后请完全退出并重新打开 Capit 才会生效。",
-                     buttons: ["打开系统设置", "好"])
+        let response = presentAlert(L10n.s("需要屏幕录制权限", "Screen Recording Permission Needed"),
+                     L10n.s("Capit 需要「屏幕录制」权限才能截图。\n\n"
+                            + "请前往：系统设置 → 隐私与安全性 → 屏幕录制，勾选 Capit。\n"
+                            + "如果列表中没有 Capit，点击右下角 + 手动添加。\n\n"
+                            + "开启后请完全退出并重新打开 Capit 才会生效。",
+                            "Capit needs the Screen Recording permission to take screenshots.\n\n"
+                            + "Go to System Settings → Privacy & Security → Screen Recording and tick Capit.\n"
+                            + "If Capit is not listed, add it with the + button.\n\n"
+                            + "Relaunch Capit after granting it."),
+                     buttons: [L10n.s("打开系统设置", "Open Settings"), L10n.s("好", "OK")])
         if response == .alertFirstButtonReturn {
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
                 NSWorkspace.shared.open(url)

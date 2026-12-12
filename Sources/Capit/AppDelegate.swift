@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         runFinishSelfTestIfRequested()
         runCursorSelfTestIfRequested()
         runCursorProbeIfRequested()      // verifies SCK's showsCursor; needs screen recording permission
+        runLocalizationDumpIfRequested()
 #endif
     }
 
@@ -199,6 +200,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             exit(0)
         }
+    }
+
+    /// `CAPIT_L10N_TEST=1`: prints every user-visible string for the current language, plus the
+    /// toolbar's natural width, so the Chinese and English layouts can be diffed from a script.
+    private func runLocalizationDumpIfRequested() {
+        guard ProcessInfo.processInfo.environment["CAPIT_L10N_TEST"] == "1" else { return }
+        print("[l10n] language=\(L10n.isChinese ? "zh" : "en")")
+        func walk(_ menu: NSMenu, _ depth: Int) {
+            for item in menu.items {
+                guard !item.isSeparatorItem else { continue }
+                var mods = ""
+                let mask = item.keyEquivalentModifierMask
+                if mask.contains(.control) { mods += "⌃" }
+                if mask.contains(.option) { mods += "⌥" }
+                if mask.contains(.shift) { mods += "⇧" }
+                if mask.contains(.command) { mods += "⌘" }
+                let key = item.keyEquivalent.isEmpty ? "" : "  [\(mods)\(item.keyEquivalent)]"
+                print("[l10n] " + String(repeating: "  ", count: depth) + item.title + key)
+                if let sub = item.submenu { walk(sub, depth + 1) }
+            }
+        }
+        if let status = statusItem?.menu { walk(status, 0) }
+        let toolbar = ToolbarView()
+        toolbar.layoutSubtreeIfNeeded()
+        let widest = statusItem?.menu?.items.map { item -> CGFloat in
+            (item.title as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)]).width
+        }.max() ?? 0
+        print(String(format: "[l10n] toolbar natural width = %.0f pt, editor min width = %.0f pt, "
+                     + "widest menu title = %.0f pt, menu width = %.0f pt",
+                     toolbar.fittingSize.width, minEditorWindowWidth, widest,
+                     statusItem?.menu?.size.width ?? 0))
+        print("[l10n] window title (editor) = \(L10n.s("标注编辑", "Annotate"))")
+        print("[l10n] alert button = \(L10n.s("好", "OK"))")
+        fflush(stdout)
+        exit(0)
     }
 
     private func runFinishSelfTestIfRequested() {
@@ -558,41 +594,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let menu = NSMenu()
-        let full = NSMenuItem(title: "全屏截图",
+        let full = NSMenuItem(title: L10n.s("全屏截图", "Full Screen Capture"),
                               action: #selector(captureFullScreen),
                               keyEquivalent: "3")
         full.keyEquivalentModifierMask = [.command, .shift]
         fullScreenItem = full
         menu.addItem(full)
-        let region = NSMenuItem(title: "区域 / 窗口截图",
+        let region = NSMenuItem(title: L10n.s("区域 / 窗口截图", "Region or Window"),
                                 action: #selector(captureInteractive),
                                 keyEquivalent: "4")
         region.keyEquivalentModifierMask = [.command, .shift]
         regionItem = region
         menu.addItem(region)
         menu.addItem(.separator())
-        let editor = NSMenuItem(title: "编辑器",
+        let editor = NSMenuItem(title: L10n.s("编辑器", "Editor"),
                                 action: #selector(openEditor),
                                 keyEquivalent: "e")
         editor.keyEquivalentModifierMask = [.command]
         menu.addItem(editor)
         // Sits with 「编辑器」 as asked. Full screen sets `showsCursor` on the stream configuration; the
         // interactive path passes `-C` to screencapture, which window captures honour (verified).
-        let cursor = NSMenuItem(title: "截图包含鼠标指针",
+        let cursor = NSMenuItem(title: L10n.s("截图包含鼠标指针", "Include Pointer"),
                                 action: #selector(toggleIncludeCursor),
                                 keyEquivalent: "")
         cursor.target = self
         cursor.state = CaptureOptions.includeCursor ? .on : .off
-        cursor.toolTip = "全屏、区域/窗口截图都会带上鼠标指针（默认关闭）。区域截图时指针就在你松手的位置，可能贴着选区边缘。"
+        cursor.toolTip = L10n.s("全屏、区域/窗口截图都会带上鼠标指针（默认关闭）。区域截图时指针就在你松手的位置，可能贴着选区边缘。",
+                                "All capture modes include the pointer (off by default). In a region capture it sits where you released, so it can look clipped at the edge.")
         includeCursorItem = cursor
         menu.addItem(cursor)
-        let copyToClipboard = NSMenuItem(title: "拷贝到剪切板",
+        let copyToClipboard = NSMenuItem(title: L10n.s("拷贝到剪切板", "Copy to Clipboard"),
                                          action: #selector(toggleCopyToClipboard), keyEquivalent: "")
         copyToClipboard.target = self
         copyToClipboard.state = CaptureClipboard.isEnabled ? .on : .off
         copyToClipboardItem = copyToClipboard
         menu.addItem(copyToClipboard)
-        let autoQuit = NSMenuItem(title: "空闲 10 分钟后自动退出",
+        let autoQuit = NSMenuItem(title: L10n.s("空闲 10 分钟后自动退出", "Quit After 10 Minutes Idle"),
                                   action: #selector(toggleAutoQuit), keyEquivalent: "")
         autoQuit.target = self
         autoQuit.state = IdleAutoQuit.isEnabled ? .on : .off
@@ -602,16 +639,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // key equivalent is the only way in (plus the documented `defaults` fallback).
         // The shortcut sits on the right where AppKit draws key equivalents, instead of being spelled
         // out in the title. It is the only way back once the icon is hidden, so it has to be visible.
-        let hideMenuBar = NSMenuItem(title: "显示/隐藏图标",
+        let hideMenuBar = NSMenuItem(title: L10n.s("显示/隐藏图标", "Show/Hide Icon"),
                                      action: #selector(toggleMenuBarIcon), keyEquivalent: "c")
         hideMenuBar.keyEquivalentModifierMask = [.command, .option, .control]
         hideMenuBar.target = self
         hideMenuBar.state = Self.menuBarIconHidden ? .on : .off
         hideMenuBarItem = hideMenuBar
         menu.addItem(hideMenuBar)
-        menu.addItem(withTitle: "关于", action: #selector(showAbout), keyEquivalent: "")
+        menu.addItem(withTitle: L10n.s("关于", "About"), action: #selector(showAbout), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 Capit", action: #selector(quit), keyEquivalent: "q")
+        menu.addItem(withTitle: L10n.s("退出 Capit", "Quit Capit"), action: #selector(quit), keyEquivalent: "q")
 
         item.menu = menu
         item.isVisible = !Self.menuBarIconHidden
@@ -640,7 +677,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
         panel.allowedContentTypes = [.png, .jpeg]
-        panel.prompt = "导入并标注"
+        panel.prompt = L10n.s("导入并标注", "Import and Annotate")
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url,
               let nsImage = NSImage(contentsOf: url),
@@ -658,8 +695,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let short = info?["CFBundleShortVersionString"] as? String
         // No literal fallback: a hard-coded number goes stale silently, and reporting a wrong version
         // is worse than reporting none.
-        presentAlert("关于 Capit",
-                     (short.map { "版本 v\($0)\n\n" } ?? "") + "菜单栏截图标注工具。",
+        presentAlert(L10n.s("关于 Capit", "About Capit"),
+                     (short.map { L10n.s("版本 v\($0)", "Version \($0)") + "\n\n" } ?? "")
+                     + L10n.s("菜单栏截图标注工具。", "A menu bar screenshot and annotation tool."),
                      style: .informational)
     }
 

@@ -539,9 +539,9 @@ final class OverlayView: NSView {
     private func drawModeHint() {
         let text: String
         if model.isWindowMode {
-            text = "点按 / 回车 截取窗口  ·  ESC 取消"
+            text = L10n.s("点按 / 回车 截取窗口  ·  ESC 取消", "Click / Return to capture this window  ·  ESC to cancel")
         } else {
-            text = "拖拽选择区域  ·  空格切换窗口  ·  ESC 取消"
+            text = L10n.s("拖拽选择区域  ·  空格切换窗口  ·  ESC 取消", "Drag to select a region  ·  Space for window mode  ·  ESC to cancel")
         }
         let attr: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 12),

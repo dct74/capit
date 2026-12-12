@@ -418,6 +418,9 @@ private func drawTiled(_ image: CGImage, in bounds: CGRect, into cg: CGContext) 
 /// `exportScale` that happened to divide out to the same number.
 private let annotationPixelsPerPoint: CGFloat = 2
 
+/// Minimum editor width: the toolbar is ~570 pt wide in both languages, so 400 pt clipped it.
+let minEditorWindowWidth: CGFloat = 620
+
 private let cornerBalance: CGFloat = 0.25
 
 /// The picture's own outline inside an already-decorated document, as an image mask taken from
@@ -1067,14 +1070,16 @@ final class AnnotationEditorController: NSObject, NSWindowDelegate {
 
         let screenUnderMouse = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
         let screenSize = (screenUnderMouse ?? NSScreen.main)?.frame.size ?? NSSize(width: 1440, height: 900)
+        // The toolbar's natural width is ~570 pt in either language; the old 400 pt minimum let it clip,
+        // which is exactly the "text does not fit" case the English strings would make worse.
         let contentRect = NSRect(x: 0, y: 0,
-                                 width: max(400, screenSize.width * 2 / 3),
+                                 width: max(minEditorWindowWidth, screenSize.width * 2 / 3),
                                  height: max(300, screenSize.height * 2 / 3))
         window = NSWindow(contentRect: contentRect,
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "标注编辑"
-        window.minSize = NSSize(width: 400, height: 300)
+        window.title = L10n.s("标注编辑", "Annotate")
+        window.minSize = NSSize(width: minEditorWindowWidth, height: 300)
         window.isReleasedWhenClosed = false
         super.init()
         window.delegate = self
@@ -1109,7 +1114,7 @@ final class AnnotationEditorController: NSObject, NSWindowDelegate {
                 // The user closed the editor without saving; this write was the only way the capture
                 // reached the disk, so failing quietly would lose it without a word.
                 await MainActor.run {
-                    self?.presentSaveFailure(message: "未能保存截图：\(error.localizedDescription)")
+                    self?.presentSaveFailure(message: L10n.s("未能保存截图：", "Could not save the capture: ") + error.localizedDescription)
                 }
             }
         }
@@ -1285,7 +1290,7 @@ final class AnnotationEditorController: NSObject, NSWindowDelegate {
                                   bitsPerComponent: 8, bytesPerRow: bytesPerRow, space: colorSpace,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
             buffer.deallocate()
-            presentSaveFailure(message: "无法创建图像缓冲区。")
+            presentSaveFailure(message: L10n.s("无法创建图像缓冲区。", "Could not create the image buffer."))
             return
         }
         // Clear first. `UnsafeMutableRawPointer.allocate` returns uninitialised memory, and drawing
@@ -1314,7 +1319,7 @@ final class AnnotationEditorController: NSObject, NSWindowDelegate {
         guard let out = Self.makeImage(owning: buffer, width: w, height: h,
                                        bytesPerRow: bytesPerRow, colorSpace: colorSpace) else {
             buffer.deallocate()
-            presentSaveFailure(message: "无法生成图像。")
+            presentSaveFailure(message: L10n.s("无法生成图像。", "Could not render the image."))
             return
         }
         let url: URL
@@ -1354,7 +1359,7 @@ final class AnnotationEditorController: NSObject, NSWindowDelegate {
                 CaptureClipboard.copy(png: png)
                 outcome = .success
             } catch {
-                outcome = .failure("无法保存：\(error.localizedDescription)")
+                outcome = .failure(L10n.s("无法保存：", "Could not save: ") + error.localizedDescription)
             }
             DispatchQueue.main.async { self.finishSave(outcome) }
         }
@@ -1384,7 +1389,7 @@ final class AnnotationEditorController: NSObject, NSWindowDelegate {
     }
 
     private func presentSaveFailure(message: String) {
-        presentAlert("保存失败", message)
+        presentAlert(L10n.s("保存失败", "Save Failed"), message)
     }
 
     /// Wraps a manually-managed bitmap buffer in a CGImage without copying. The provider owns
@@ -2351,8 +2356,8 @@ final class ToolbarView: NSView {
         rotateBtn.focusRingType = .none
         rotateBtn.refusesFirstResponder = true
         rotateBtn.image = NSImage(systemSymbolName: "rotate.left",
-                                  accessibilityDescription: "逆时针旋转 90°")
-        rotateBtn.toolTip = "逆时针旋转 90°（⌘R）"
+                                  accessibilityDescription: L10n.s("逆时针旋转 90°", "Rotate left 90°"))
+        rotateBtn.toolTip = L10n.s("逆时针旋转 90°（⌘R）", "Rotate left 90° (⌘R)")
         NSLayoutConstraint.activate([
             rotateBtn.widthAnchor.constraint(equalToConstant: 32),
             rotateBtn.heightAnchor.constraint(equalToConstant: 28)
@@ -2414,7 +2419,7 @@ final class ToolbarView: NSView {
         self.widthPop = widthPopup
 
         let lpop = NSPopUpButton(frame: .zero, pullsDown: false)
-        lpop.addItems(withTitles: ["实线", "虚线"])
+        lpop.addItems(withTitles: [L10n.s("实线", "Solid"), L10n.s("虚线", "Dashed")])
         lpop.selectItem(at: 0)
         lpop.target = self
         lpop.action = #selector(lineStyleChanged(_:))
@@ -2423,7 +2428,7 @@ final class ToolbarView: NSView {
         stack.addArrangedSubview(lpop)
         self.linePop = lpop
 
-        let dimLabel = NSTextField(labelWithString: "压暗")
+        let dimLabel = NSTextField(labelWithString: L10n.s("压暗", "Dim"))
         dimLabel.font = NSFont.systemFont(ofSize: 12)
         dimLabel.isHidden = true
         stack.addArrangedSubview(dimLabel)
@@ -2439,7 +2444,7 @@ final class ToolbarView: NSView {
         stack.addArrangedSubview(slider)
         self.opacitySlider = slider
 
-        let sizeLabel = NSTextField(labelWithString: "字号")
+        let sizeLabel = NSTextField(labelWithString: L10n.s("字号", "Size"))
         sizeLabel.font = NSFont.systemFont(ofSize: 12)
         sizeLabel.isHidden = true
         stack.addArrangedSubview(sizeLabel)
@@ -2455,7 +2460,7 @@ final class ToolbarView: NSView {
         stack.addArrangedSubview(fpop)
         self.fontPop = fpop
 
-        let save = NSButton(title: "保存", target: self, action: #selector(saveClicked))
+        let save = NSButton(title: L10n.s("保存", "Save"), target: self, action: #selector(saveClicked))
         save.bezelStyle = .rounded
         save.refusesFirstResponder = true
         save.translatesAutoresizingMaskIntoConstraints = false

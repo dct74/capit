@@ -38,7 +38,8 @@ cat > "$STAGE/Contents/Info.plist" <<'PLIST'
 <plist version="1.0">
 <dict>
     <key>CFBundleIconFile</key><string>AppIcon</string>
-    <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
     <key>CFBundleExecutable</key><string>Capit</string>
     <key>CFBundleIdentifier</key><string>com.capit.Capit</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

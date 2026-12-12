@@ -20,12 +20,13 @@ enum CaptureError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noScreenRecordingPermission: return "没有屏幕录制权限。请在 系统设置 → 隐私与安全性 → 屏幕录制 中授权 Capit。"
-        case .noShareableContent: return "无法获取屏幕内容。"
-        case .noDisplay: return "找不到可截取的显示器。"
-        case .imageCreationFailed: return "截图图像生成失败。"
-        case .imageWriteFailed: return "无法编码或写入 PNG 图像。"
-        case .cancelled: return "已取消截图。"
+        case .noScreenRecordingPermission: return L10n.s("没有屏幕录制权限。请在 系统设置 → 隐私与安全性 → 屏幕录制 中授权 Capit。",
+                           "Capit needs Screen Recording permission: System Settings → Privacy & Security → Screen Recording.")
+        case .noShareableContent: return L10n.s("无法获取屏幕内容。", "Could not read the screen contents.")
+        case .noDisplay: return L10n.s("找不到可截取的显示器。", "No display available to capture.")
+        case .imageCreationFailed: return L10n.s("截图图像生成失败。", "Could not create the screenshot image.")
+        case .imageWriteFailed: return L10n.s("无法编码或写入 PNG 图像。", "Could not encode or write the PNG.")
+        case .cancelled: return L10n.s("已取消截图。", "Capture cancelled.")
         }
     }
 }

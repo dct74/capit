@@ -6,7 +6,7 @@ import Cocoa
 @discardableResult
 func presentAlert(_ title: String, _ message: String,
                   style: NSAlert.Style = .warning,
-                  buttons: [String] = ["好"]) -> NSApplication.ModalResponse {
+                  buttons: [String] = [L10n.s("好", "OK")]) -> NSApplication.ModalResponse {
     let alert = NSAlert()
     alert.messageText = title
     alert.informativeText = message
